@@ -29,8 +29,27 @@ const caps: DossierCaps = {
   game_path_max_bytes: 1000,
 };
 
+// Total bytes of every file under a directory, for the receipt line.
+function totalBytes(dir: string): number {
+  let sum = 0;
+  const stack: string[] = [dir];
+  while (stack.length > 0) {
+    const d = stack.pop()!;
+    for (const e of readdirSync(d, { withFileTypes: true })) {
+      const p = join(d, e.name);
+      if (e.isDirectory()) stack.push(p);
+      else if (e.isFile()) sum += lstatSync(p).size;
+    }
+  }
+  return sum;
+}
+
 try {
   writeFileSync(join(out, 'dossier.json'), buildDossier(out, caps));
+  // A one-line receipt so a local run shows what it handed in at a glance.
+  const gameBytes = totalBytes(join(out, 'game'));
+  const shotCount = existsSync(join(out, 'screenshots')) ? readdirSync(join(out, 'screenshots')).filter((f) => !f.startsWith('.')).length : 0;
+  console.log(`main.ts: wrote ${out} — game/ ${gameBytes} bytes, ${shotCount} screenshots, dossier.json ${lstatSync(join(out, 'dossier.json')).size} bytes`);
 } catch (err) {
   if (!(err instanceof DossierError)) throw err;
   console.error(refusalReport(out, err));
